@@ -152,6 +152,13 @@ export const EngineProvider = ({ children }) => {
     addLog('system', 'State store cleared');
   }, [addLog]);
 
+  const initializeState = useCallback((initialState = {}) => {
+    const nextState = initialState && typeof initialState === 'object' ? { ...initialState } : {};
+    stateRef.current = nextState;
+    setStateStore(nextState);
+    addLog('system', `State store başlatıldı (${Object.keys(nextState).length} anahtar)`);
+  }, [addLog]);
+
   const saveUI = useCallback(async (promptText) => {
     if (!currentLayout) return false;
     const newItem = {
@@ -210,6 +217,8 @@ export const EngineProvider = ({ children }) => {
     setToast(null);
   }, []);
 
+  const ACTION_FAILED = useRef(Symbol('ACTION_FAILED')).current;
+
   const executeSingleAction = useCallback(async (action) => {
     if (!action || !action.functionName) return null;
 
@@ -224,7 +233,7 @@ export const EngineProvider = ({ children }) => {
     if (!func) {
       addLog('error', `❌ Fonksiyon bulunamadı: "${action.functionName}"`);
       showToast(`Fonksiyon bulunamadı: "${action.functionName}"`, 'error');
-      return null;
+      return ACTION_FAILED;
     }
 
     addLog('action', `Çalıştırılıyor: ${action.functionName}...`);
@@ -257,9 +266,9 @@ export const EngineProvider = ({ children }) => {
     } catch (error) {
       addLog('error', `❌ Çalıştırma hatası: ${error.message}`);
       showToast(`Hata: ${error.message}`, 'error');
-      return null;
+      return ACTION_FAILED;
     }
-  }, [updateState, addLog, showToast]);
+  }, [ACTION_FAILED, updateState, addLog, showToast]);
 
   const checkConditions = useCallback((conditions) => {
     if (!conditions || !Array.isArray(conditions)) return { passed: true };
@@ -304,6 +313,10 @@ export const EngineProvider = ({ children }) => {
         const subAction = action.actions[i];
         addLog('info', `Adım ${i + 1}/${action.actions.length}: ${subAction.functionName}`);
         finalResult = await executeSingleAction(subAction);
+        if (finalResult === ACTION_FAILED) {
+          addLog('error', `⛔ Zincir eylem ${i + 1}. adımda durduruldu.`);
+          return;
+        }
       }
       if (action.successMessage) {
         showToast(action.successMessage, 'success');
@@ -312,11 +325,11 @@ export const EngineProvider = ({ children }) => {
       }
     } else {
       finalResult = await executeSingleAction(action);
-      if (finalResult !== null && action.successMessage) {
+      if (finalResult !== ACTION_FAILED && finalResult !== null && action.successMessage) {
         showToast(action.successMessage, 'success');
       }
     }
-  }, [checkConditions, executeSingleAction, addLog, showToast]);
+  }, [ACTION_FAILED, checkConditions, executeSingleAction, addLog, showToast]);
 
   return (
     <EngineContext.Provider
@@ -324,6 +337,7 @@ export const EngineProvider = ({ children }) => {
         stateStore,
         updateState,
         clearState,
+        initializeState,
         currentLayout,
         setCurrentLayout,
         logs,

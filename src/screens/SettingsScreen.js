@@ -205,25 +205,6 @@ export default function SettingsScreen() {
         </View>
 
 
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Ionicons name="options-outline" size={20} color={COLORS.primary} style={{ marginRight: 8 }} />
-            <Text style={styles.cardTitle}>Motor Yapılandırması</Text>
-          </View>
-          <Text style={styles.cardDesc}>
-            MorphUI şu anda çevrimdışı ve çevrimiçi hibrit derleme motoruyla çalışmaktadır.
-          </Text>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Arayüz Sürümü</Text>
-            <Text style={styles.infoVal}>v1.0.0</Text>
-          </View>
-          <View style={styles.infoRow}>
-            <Text style={styles.infoLabel}>Kullanılan Yapay Zeka Modeli</Text>
-            <Text style={styles.infoVal}>Gemma 4</Text>
-          </View>
-        </View>
-
-
         <View style={[styles.card, { borderColor: 'rgba(239, 68, 68, 0.15)' }]}>
           <View style={styles.cardHeader}>
             <Ionicons name="warning-outline" size={20} color="#ef4444" style={{ marginRight: 8 }} />

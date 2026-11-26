@@ -147,6 +147,7 @@ export default function HomeScreen() {
     setCurrentLayout,
     addLog,
     clearState,
+    initializeState,
     updateState,
     isLoading,
     setIsLoading,
@@ -614,9 +615,11 @@ export default function HomeScreen() {
     }, 100);
   };
 
-  const scanAndHealState = (node) => {
-    if (!node) return;
+  const scanAndHealState = (node, initialState = {}) => {
+    const mergedState = { ...initialState };
+    if (!node) return mergedState;
     let nodeCounter = 0;
+    const isLoopBinding = (key) => key === 'item' || key.startsWith('item.');
     const traverse = (item) => {
       if (!item) return;
       nodeCounter++;
@@ -625,8 +628,8 @@ export default function HomeScreen() {
       }
       if (item.props?.bindState) {
         const key = item.props.bindState;
-        if (stateStore[key] === undefined) {
-          updateState(key, '');
+        if (!isLoopBinding(key) && mergedState[key] === undefined) {
+          mergedState[key] = '';
         }
       }
       if (typeof item.props?.text === 'string') {
@@ -634,8 +637,8 @@ export default function HomeScreen() {
         if (matches) {
           matches.forEach(match => {
             const varName = match.slice(1, -1).trim();
-            if (stateStore[varName] === undefined) {
-              updateState(varName, '');
+            if (!isLoopBinding(varName) && mergedState[varName] === undefined) {
+              mergedState[varName] = '';
             }
           });
         }
@@ -648,6 +651,7 @@ export default function HomeScreen() {
       }
     };
     traverse(node);
+    return mergedState;
   };
 
   const collectTextNodes = (node, acc = []) => {
@@ -735,13 +739,12 @@ export default function HomeScreen() {
   const loadTemplate = (key) => {
     const template = MOCK_TEMPLATES[key];
     if (template) {
-      clearState();
+      const healedState = scanAndHealState(template.layout, template.state || {});
+      initializeState(healedState);
       setCurrentLayout(template.layout);
       setPrompt(template.prompt);
       addLog('system', `"${template.title}" şablonu yüklendi.`);
       setShowApiKeyModal(false);
-
-      scanAndHealState(template.layout);
     }
   };
 
@@ -782,8 +785,6 @@ export default function HomeScreen() {
     });
 
     setIsLoading(true);
-    clearState();
-    setCurrentLayout(null);
 
     sendSweepRotate.value = 0;
 
@@ -806,14 +807,9 @@ export default function HomeScreen() {
       if (isAborted) return;
 
       const layoutNode = resolveLayoutNode(result);
-
-      scanAndHealState(layoutNode);
-
-      if (result.state && typeof result.state === 'object') {
-        Object.entries(result.state).forEach(([key, val]) => {
-          updateState(key, val);
-        });
-      }
+      const baseState = result.state && typeof result.state === 'object' ? result.state : {};
+      const healedState = scanAndHealState(layoutNode, baseState);
+      initializeState(healedState);
 
       setIsLoading(false);
       setCurrentLayout(layoutNode);
@@ -1760,6 +1756,14 @@ export default function HomeScreen() {
                   if (!apiError) return '';
                   const lower = apiError.toLowerCase();
                   if (
+                    lower.includes('503') ||
+                    lower.includes('service unavailable') ||
+                    lower.includes('high demand') ||
+                    lower.includes('overloaded')
+                  ) {
+                    return 'Yapay zeka sunucusu şu anda yoğun (503). Lütfen biraz sonra tekrar deneyin.';
+                  }
+                  if (
                     lower.includes('quota') ||
                     lower.includes('limit') ||
                     lower.includes('billing') ||
@@ -1768,10 +1772,27 @@ export default function HomeScreen() {
                   ) {
                     return 'Gemini API kullanım limiti (kota) doldu. Lütfen AI Studio panelinden limitsiz plana geçin veya günlük kotanızın sıfırlanmasını bekleyin.';
                   }
-                  if (lower.includes('api key') || lower.includes('key not') || lower.includes('invalid api key')) {
-                    return 'Geçersiz API Anahtarı. Lütfen sağ üstteki anahtar simgesinden API anahtarınızı güncelleyin.';
+                  if (
+                    lower.includes('api key') ||
+                    lower.includes('key not') ||
+                    lower.includes('invalid api key') ||
+                    lower.includes('401') ||
+                    lower.includes('403') ||
+                    lower.includes('forbidden')
+                  ) {
+                    return 'Geçersiz veya yetkisiz API Anahtarı. Lütfen sağ üstteki anahtar simgesinden API anahtarınızı güncelleyin.';
                   }
-                  if (lower.includes('network') || lower.includes('fetch') || lower.includes('failed to connect')) {
+                  if (lower.includes('404') || lower.includes('not found')) {
+                    return 'Seçilen yapay zeka modeli bulunamadı (404).';
+                  }
+                  if (
+                    lower.includes('network') ||
+                    lower.includes('failed to fetch') ||
+                    lower.includes('failed to connect') ||
+                    lower.includes('econnrefused') ||
+                    lower.includes('enotfound') ||
+                    lower.includes('etimedout')
+                  ) {
                     return 'Bağlantı hatası. İnternet bağlantınızı kontrol edip tekrar deneyin.';
                   }
                   return 'Arayüz oluşturulurken beklenmedik bir hata oluştu. Lütfen tekrar deneyin.';

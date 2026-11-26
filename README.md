@@ -4,6 +4,40 @@ MorphUI is an experimental Generative UI (GenUI) runtime engine and declarative 
 
 Unlike traditional static UI frameworks or code generation tools that write raw JSX files, MorphUI synthesizes a structured Abstract Syntax Tree (AST) JSON payload. This tree is dynamically parsed, validated, auto-healed, and rendered by a native component engine on the client device.
 
+<p align="center">
+  <img src="screenshoots/ss1.jpeg" alt="MorphUI Home Screen" width="280" />
+</p>
+
+---
+
+## Screenshots
+
+### Design Wizard (4-Step App & Game Builder)
+
+Guides users through selecting an app or game mode, choosing a category (e.g. Live Data & APIs, Calculators, Lists, Games), and customizing the prompt before generation.
+
+<img src="screenshoots/ss7.jpeg" alt="MorphUI Design Wizard" width="260" />
+
+### Live Design Editor
+
+Allows real-time customization of theme colors, border radius presets, and text labels directly on the active component tree without re-prompting the model.
+
+<img src="screenshoots/ss6.jpeg" alt="MorphUI Live Design Editor" width="260" />
+
+### Generated Mini-Apps
+
+#### Smart Travel & Weather (`FETCH_WEATHER`)
+<img src="screenshoots/ss2.jpeg" alt="Smart Travel and Weather App" width="260" />
+
+#### Health & BMI Analyzer (`RUN_SCRIPT`)
+<img src="screenshoots/ss3.jpeg" alt="Health and BMI Analyzer App" width="260" />
+
+#### Password Generator (`GENERATE_PASSWORD`)
+<img src="screenshoots/ss4.jpeg" alt="Password Generator App" width="260" />
+
+#### QR Code Generator (`GENERATE_QR_URL`)
+<img src="screenshoots/ss5.jpeg" alt="QR Code Generator App" width="260" />
+
 ---
 
 ## Architecture Overview

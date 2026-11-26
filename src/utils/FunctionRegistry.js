@@ -22,7 +22,9 @@ export const FUNCTION_REGISTRY = {
   },
 
   EXECUTE_API: async (inputData, action, stateStore) => {
-    if (!action || !action.apiUrl) return 'Hata: API adresi tanımlanmamış.';
+    if (!action || !action.apiUrl) {
+      throw new Error('API adresi tanımlanmamış.');
+    }
 
     let url = action.apiUrl;
     const matches = url.match(/\{([^}]+)\}/g);
@@ -34,25 +36,25 @@ export const FUNCTION_REGISTRY = {
       });
     }
 
-    try {
-      const method = action.method || 'GET';
-      const res = await fetch(url, { method });
-      if (!res.ok) throw new Error(`API Hatası (Kod: ${res.status})`);
-      const data = await res.json();
-
-      let result = data;
-      if (action.extractPath) {
-        const pathParts = action.extractPath.split('.');
-        result = pathParts.reduce((acc, part) => acc?.[part], data);
-      }
-      return result !== undefined ? String(result) : JSON.stringify(data);
-    } catch (e) {
-      return `Hata: ${e.message}`;
+    const method = action.method || 'GET';
+    const res = await fetch(url, { method });
+    if (!res.ok) {
+      throw new Error(`API Hatası (Kod: ${res.status})`);
     }
+    const data = await res.json();
+
+    let result = data;
+    if (action.extractPath) {
+      const pathParts = action.extractPath.split('.');
+      result = pathParts.reduce((acc, part) => acc?.[part], data);
+    }
+    return result !== undefined ? (typeof result === 'object' ? JSON.stringify(result) : String(result)) : JSON.stringify(data);
   },
 
   RUN_SCRIPT: (inputData, action, stateStore, updateState) => {
-    if (!action || !action.script) return 'Hata: Çalıştırılacak kod bulunamadı.';
+    if (!action || !action.script) {
+      throw new Error('Çalıştırılacak kod bulunamadı.');
+    }
 
     const scriptState = { ...stateStore };
 
@@ -72,22 +74,18 @@ export const FUNCTION_REGISTRY = {
     const fnKeys = [...shadows, 'state', 'updateState', 'set', 'itemIndex', 'arrayKey', ...keys];
     const fnValues = [...shadowValues, scriptState, setFn, setFn, action.itemIndex ?? -1, action.arrayKey ?? '', ...values];
 
-    try {
-      const run = new Function(...fnKeys, `"use strict"; ${action.script}`);
-      const result = run(...fnValues);
+    const run = new Function(...fnKeys, `"use strict"; ${action.script}`);
+    const result = run(...fnValues);
 
-      Object.entries(scriptState).forEach(([k, v]) => {
-        if (stateStore[k] !== v) {
-          if (updateState) {
-            updateState(k, v);
-          }
+    Object.entries(scriptState).forEach(([k, v]) => {
+      if (stateStore[k] !== v) {
+        if (updateState) {
+          updateState(k, v);
         }
-      });
+      }
+    });
 
-      return result !== undefined ? String(result) : '';
-    } catch (e) {
-      return `Hata: ${e.message}`;
-    }
+    return result !== undefined ? String(result) : '';
   },
 
 
@@ -165,31 +163,61 @@ export const FUNCTION_REGISTRY = {
   },
 
   FETCH_WEATHER: async (city) => {
+    const cityName = (city || 'Istanbul').toString().trim();
+
+    const presetCoords = {
+      istanbul: { lat: 41.0082, lon: 28.9784, name: 'İstanbul' },
+      ankara: { lat: 39.9334, lon: 32.8597, name: 'Ankara' },
+      izmir: { lat: 38.4192, lon: 27.1287, name: 'İzmir' },
+      london: { lat: 51.5074, lon: -0.1278, name: 'Londra' },
+      newyork: { lat: 40.7128, lon: -74.006, name: 'New York' },
+    };
+
+    let coord = null;
     try {
-      const cityName = (city || 'Istanbul').toString().trim().toLowerCase();
-
-      const coords = {
-        istanbul: { lat: 41.0082, lon: 28.9784, name: 'İstanbul' },
-        ankara: { lat: 39.9334, lon: 32.8597, name: 'Ankara' },
-        izmir: { lat: 38.4192, lon: 27.1287, name: 'İzmir' },
-        london: { lat: 51.5074, lon: -0.1278, name: 'Londra' },
-        newyork: { lat: 40.7128, lon: -74.006, name: 'New York' },
-      };
-
-      const cityKey = cityName.replace(/[^a-z]/g, '');
-      const coord = coords[cityKey] || coords.istanbul;
-
-      const res = await fetch(
-        `https://api.open-meteo.com/v1/forecast?latitude=${coord.lat}&longitude=${coord.lon}&current=temperature_2m,relative_humidity_2m,weather_code`
+      const geoRes = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cityName)}&count=1&language=tr`
       );
-      if (!res.ok) throw new Error('Hava durumu API hatası');
-      const data = await res.json();
-      const temp = data.current.temperature_2m;
-      const humidity = data.current.relative_humidity_2m;
-      return `${coord.name}: ${temp}°C, Nem: %${humidity}`;
-    } catch (e) {
-      return 'Hava durumu alınamadı';
+      if (geoRes.ok) {
+        const geoData = await geoRes.json();
+        const first = geoData.results?.[0];
+        if (first) {
+          coord = { lat: first.latitude, lon: first.longitude, name: first.name };
+        }
+      }
+    } catch (_) {
     }
+
+    if (!coord) {
+      const cityKey = cityName.toLowerCase().replace(/[^a-z]/g, '');
+      coord = presetCoords[cityKey];
+    }
+
+    if (!coord) {
+      throw new Error(`"${cityName}" şehri bulunamadı.`);
+    }
+
+    const res = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${coord.lat}&longitude=${coord.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code`
+    );
+    if (!res.ok) {
+      throw new Error('Hava durumu API hatası');
+    }
+    const data = await res.json();
+    const temp = data.current?.temperature_2m;
+    const humidity = data.current?.relative_humidity_2m;
+    const windspeed = data.current?.wind_speed_10m ?? 0;
+
+    return JSON.stringify({
+      city: coord.name,
+      current_weather: {
+        temperature: temp,
+        humidity,
+        windspeed,
+        weathercode: data.current?.weather_code,
+      },
+      summary: `${coord.name}: ${temp}°C, Nem: %${humidity}`,
+    });
   },
 
 

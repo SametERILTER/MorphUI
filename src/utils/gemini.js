@@ -206,7 +206,7 @@ Example 1: Bento-Grid Weather Dashboard (API Fetch & High-Contrast Typography)
           { "type": "Button", "props": { "label": "Sorgula", "iconName": "search-outline", "color": "primary", "radius": "lg", "onPressAction": {
             "actions": [
               { "functionName": "FETCH_WEATHER", "inputKey": "cityInput", "outputKey": "weatherRaw" },
-              { "functionName": "RUN_SCRIPT", "script": "const data = typeof weatherRaw === 'string' ? JSON.parse(weatherRaw) : weatherRaw; if (data && data.current_weather) { state.tempText = Math.round(data.current_weather.temperature) + '°C'; state.weatherMain = 'Açık'; state.windVal = data.current_weather.windspeed + ' km/s'; } else { state.tempText = '--°C'; }" }
+              { "functionName": "RUN_SCRIPT", "script": "const data = typeof weatherRaw === 'string' ? JSON.parse(weatherRaw) : weatherRaw; if (data && data.current_weather) { state.tempText = Math.round(data.current_weather.temperature) + '°C'; state.weatherMain = 'Güncel'; state.humidityVal = '%' + (data.current_weather.humidity ?? '--'); state.windVal = Math.round(data.current_weather.windspeed ?? 0) + ' km/s'; } else { state.tempText = '--°C'; }" }
             ]
           } } }
         ]
@@ -464,7 +464,7 @@ const healJSON = (str) => {
 };
 
 const extractAndParseJSON = (text) => {
-  let cleaned = text.trim();
+  const cleaned = text.trim();
 
   const codeFenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
   if (codeFenceMatch && codeFenceMatch[1]) {
@@ -474,19 +474,59 @@ const extractAndParseJSON = (text) => {
     }
   }
 
-  const match = cleaned.match(/\{\s*"(?:state|layout)"/);
-  if (!match) {
-    throw new Error('Geçerli bir JSON başlangıcı (state veya layout) bulunamadı.');
-  }
-
-  const startIdx = match.index;
+  const startIdx = cleaned.indexOf('{');
   const endIdx = cleaned.lastIndexOf('}');
-  if (endIdx === -1 || endIdx < startIdx) {
-    throw new Error('Geçerli bir JSON kapanışı bulunamadı.');
+  if (startIdx === -1 || endIdx === -1 || endIdx < startIdx) {
+    throw new Error('Geçerli bir JSON nesnesi bulunamadı.');
   }
 
   const jsonStr = cleaned.slice(startIdx, endIdx + 1);
   return healJSON(jsonStr);
+};
+
+const MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemma-4-31b-it'];
+
+const isRetryableModelError = (error) => {
+  if (!error || error.name === 'AbortError') return false;
+  const msg = (error.message || '').toLowerCase();
+  return (
+    error.status === 503 ||
+    error.status === 429 ||
+    msg.includes('503') ||
+    msg.includes('service unavailable') ||
+    msg.includes('high demand') ||
+    msg.includes('overloaded') ||
+    msg.includes('429') ||
+    msg.includes('resource exhausted')
+  );
+};
+
+const runWithModelFallback = async (apiKey, signal, executor) => {
+  const genAI = new GoogleGenerativeAI(apiKey);
+  let lastError;
+
+  for (let i = 0; i < MODELS.length; i++) {
+    if (signal?.aborted) {
+      throw lastError || new Error('Aborted');
+    }
+
+    const model = genAI.getGenerativeModel({
+      model: MODELS[i],
+      systemInstruction: SYSTEM_INSTRUCTION,
+    });
+
+    try {
+      return await executor(model);
+    } catch (error) {
+      lastError = error;
+      if (signal?.aborted || !isRetryableModelError(error) || i === MODELS.length - 1) {
+        throw error;
+      }
+      console.warn(`Model ${MODELS[i]} unavailable, falling back to ${MODELS[i + 1]}:`, error.message);
+    }
+  }
+
+  throw lastError;
 };
 
 export const generateUI = async (prompt, apiKey, signal) => {
@@ -494,21 +534,17 @@ export const generateUI = async (prompt, apiKey, signal) => {
     throw new Error('Gemini API anahtarı girilmedi.');
   }
 
-  const genAI = new GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({
-    model: 'gemma-4-31b-it',
-    systemInstruction: SYSTEM_INSTRUCTION,
-  });
-
-  const response = await model.generateContent(
-    {
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.2,
-        responseMimeType: 'application/json',
+  const response = await runWithModelFallback(apiKey, signal, (model) =>
+    model.generateContent(
+      {
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: 0.2,
+          responseMimeType: 'application/json',
+        },
       },
-    },
-    { signal }
+      { signal }
+    )
   );
 
   const textOutput = response.response.text();
@@ -526,19 +562,15 @@ export const generateUIStream = async (prompt, apiKey, onChunk) => {
     throw new Error('Gemini API anahtarı girilmedi.');
   }
 
-  const genAI = new GoogleGenerativeAI(apiKey);
-  const model = genAI.getGenerativeModel({
-    model: 'gemma-4-31b-it',
-    systemInstruction: SYSTEM_INSTRUCTION,
-  });
-
-  const result = await model.generateContentStream({
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: 0.2,
-      responseMimeType: 'application/json',
-    },
-  });
+  const result = await runWithModelFallback(apiKey, null, (model) =>
+    model.generateContentStream({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.2,
+        responseMimeType: 'application/json',
+      },
+    })
+  );
 
   let accumulatedText = '';
   for await (const chunk of result.stream) {

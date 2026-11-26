@@ -248,7 +248,8 @@ export const COMPONENT_MAP = {
       style = {},
     } = props || {};
 
-    const value = bindState ? resolveStateValue(state, bindState) ?? '' : '';
+    const rawValue = bindState ? resolveStateValue(state, bindState) : undefined;
+    const value = rawValue !== undefined && rawValue !== null ? String(rawValue) : '';
 
     return (
       <RNTextInput
@@ -648,8 +649,9 @@ export const COMPONENT_MAP = {
     return (
       <View style={[{ gap: 12, width: '100%' }, style]}>
         {listData.map((item, idx) => {
+          const itemKey = item && typeof item === 'object' ? (item.id ?? item.key ?? `list-item-${idx}`) : `list-item-${idx}`;
           return (
-            <View key={`list-item-${idx}`} style={{ width: '100%' }}>
+            <View key={String(itemKey)} style={{ width: '100%' }}>
               {cloneAndRewriteProps(children, idx, bindState)}
             </View>
           );
