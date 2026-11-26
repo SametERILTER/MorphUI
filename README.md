@@ -12,31 +12,47 @@ Unlike traditional static UI frameworks or code generation tools that write raw 
 
 ## Screenshots
 
-### Design Wizard (4-Step App & Game Builder)
+### Design Wizard
 
 Guides users through selecting an app or game mode, choosing a category (e.g. Live Data & APIs, Calculators, Lists, Games), and customizing the prompt before generation.
 
-<img src="screenshoots/ss7.jpeg" alt="MorphUI Design Wizard" width="260" />
+<p align="center">
+  <img src="screenshoots/ss7.jpeg" alt="MorphUI Design Wizard" width="260" />
+</p>
 
 ### Live Design Editor
 
 Allows real-time customization of theme colors, border radius presets, and text labels directly on the active component tree without re-prompting the model.
 
-<img src="screenshoots/ss6.jpeg" alt="MorphUI Live Design Editor" width="260" />
+<p align="center">
+  <img src="screenshoots/ss6.jpeg" alt="MorphUI Live Design Editor" width="260" />
+</p>
 
 ### Generated Mini-Apps
 
-#### Smart Travel & Weather (`FETCH_WEATHER`)
-<img src="screenshoots/ss2.jpeg" alt="Smart Travel and Weather App" width="260" />
+#### Smart Travel & Weather
 
-#### Health & BMI Analyzer (`RUN_SCRIPT`)
-<img src="screenshoots/ss3.jpeg" alt="Health and BMI Analyzer App" width="260" />
+<p align="center">
+  <img src="screenshoots/ss2.jpeg" alt="Smart Travel and Weather App" width="260" />
+</p>
 
-#### Password Generator (`GENERATE_PASSWORD`)
-<img src="screenshoots/ss4.jpeg" alt="Password Generator App" width="260" />
+#### Health & BMI Analyzer
 
-#### QR Code Generator (`GENERATE_QR_URL`)
-<img src="screenshoots/ss5.jpeg" alt="QR Code Generator App" width="260" />
+<p align="center">
+  <img src="screenshoots/ss3.jpeg" alt="Health and BMI Analyzer App" width="260" />
+</p>
+
+#### Password Generator
+
+<p align="center">
+  <img src="screenshoots/ss4.jpeg" alt="Password Generator App" width="260" />
+</p>
+
+#### QR Code Generator
+
+<p align="center">
+  <img src="screenshoots/ss5.jpeg" alt="QR Code Generator App" width="260" />
+</p>
 
 ---
 
